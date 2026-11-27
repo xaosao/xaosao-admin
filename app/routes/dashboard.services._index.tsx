@@ -27,6 +27,43 @@ import { useAuthStore } from "~/store/permissionStore";
 import { getServices, getServicesStatus } from "~/services/service.server";
 import { requireUserPermission, requireUserSession } from "~/services/auth.server";
 
+/**
+ * How each billing type is labelled on this list. Anything unknown is shown
+ * as it is stored rather than quietly called "Per Day" — that fallback is
+ * how a per-minute call service ended up listed as per-day.
+ */
+function billingInfo(type?: string | null): { label: string; className: string } {
+    switch (type) {
+        case "per_day":
+            return { label: "Per Day", className: "bg-green-100 text-green-700" };
+        case "per_hour":
+            return { label: "Per Hour", className: "bg-blue-100 text-blue-700" };
+        case "per_session":
+            return { label: "Per Session", className: "bg-purple-100 text-purple-700" };
+        case "per_minute":
+            return { label: "Per Minute", className: "bg-amber-100 text-amber-700" };
+        default:
+            return { label: type || "Not set", className: "bg-gray-100 text-gray-600" };
+    }
+}
+
+/** The price that matches the billing type, with its unit. */
+function rateLabel(service: any): string {
+    const kip = (n?: number | null) => `${Number(n ?? 0).toLocaleString()} Kip`;
+    switch (service.billingType) {
+        case "per_hour":
+            return `${kip(service.hourlyRate ?? service.baseRate)} / hour`;
+        case "per_minute":
+            return `${kip(service.minuteRate ?? service.baseRate)} / min`;
+        case "per_session":
+            return kip(service.oneTimePrice ?? service.baseRate);
+        case "per_day":
+            return `${kip(service.baseRate)} / day`;
+        default:
+            return kip(service.baseRate);
+    }
+}
+
 export default function Services() {
     const navigate = useNavigate();
     const { services, success } = useLoaderData<typeof loader>();
@@ -102,20 +139,14 @@ export default function Services() {
                                         <div>
                                             <span className="text-gray-400">Billing Type:</span>
                                             <p>
-                                                <span className={`text-xs px-2 py-0.5 rounded-full ${
-                                                    service.billingType === "per_hour" ? "bg-blue-100 text-blue-700" :
-                                                    service.billingType === "per_session" ? "bg-purple-100 text-purple-700" :
-                                                    "bg-green-100 text-green-700"
-                                                }`}>
-                                                    {service.billingType === "per_hour" ? "Per Hour" :
-                                                     service.billingType === "per_session" ? "Per Session" :
-                                                     "Per Day"}
+                                                <span className={`text-xs px-2 py-0.5 rounded-full ${billingInfo(service.billingType).className}`}>
+                                                    {billingInfo(service.billingType).label}
                                                 </span>
                                             </p>
                                         </div>
                                         <div>
                                             <span className="text-gray-400">Base Rate:</span>
-                                            <p className="text-gray-700 font-medium">{service.baseRate.toLocaleString()} Kip</p>
+                                            <p className="text-gray-700 font-medium">{rateLabel(service)}</p>
                                         </div>
                                         <div>
                                             <span className="text-gray-400">Commission:</span>
@@ -196,17 +227,11 @@ export default function Services() {
                                                 </div>
                                             </TableCell>
                                             <TableCell>
-                                                <span className={`text-xs px-2 py-1 rounded-full ${
-                                                    service.billingType === "per_hour" ? "bg-blue-100 text-blue-700" :
-                                                    service.billingType === "per_session" ? "bg-purple-100 text-purple-700" :
-                                                    "bg-green-100 text-green-700"
-                                                }`}>
-                                                    {service.billingType === "per_hour" ? "Per Hour" :
-                                                     service.billingType === "per_session" ? "Per Session" :
-                                                     "Per Day"}
+                                                <span className={`text-xs px-2 py-1 rounded-full ${billingInfo(service.billingType).className}`}>
+                                                    {billingInfo(service.billingType).label}
                                                 </span>
                                             </TableCell>
-                                            <TableCell className="text-sm font-medium text-gray-900">{service.baseRate.toLocaleString()} Kip</TableCell>
+                                            <TableCell className="text-sm font-medium text-gray-900">{rateLabel(service)}</TableCell>
                                             <TableCell>
                                                 {service.commission}%
                                             </TableCell>
